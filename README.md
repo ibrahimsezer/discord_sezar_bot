@@ -1,126 +1,68 @@
-# Sezar Bot
+# 🤖 Sezar Discord Bot v2.0
 
-A multipurpose Discord bot offering Music, Chat, and Utility features.
+Modern, hızlı ve onlarca özelliğe sahip çok amaçlı Discord botu — **YouTube Müzik**, **Moderasyon**, **Ekonomi**, **Seviye (XP)**, **Eğlence & Oyunlar**, **Araçlar** ve **Wispbyte.com** uyumlu hafif mimari!
 
-<div align="center">
+🌐 Dil / Language: [Türkçe](README.tr.md) | [English](README.en.md)
 
-![Discord Bot Status](https://img.shields.io/badge/status-online-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-green)  
-![Docker](https://img.shields.io/badge/docker-supported-blue)
+---
 
-</div>
+## ✨ Öne Çıkan Özellikler (70+ Komut)
 
-## 🌟 Features
+| Kategori | Özellikler |
+| :--- | :--- |
+| 🎵 **YouTube Müzik** | `/play` (şarkı, arama, **YouTube çalma listesi**), `/search` (5 sonuçlu seçim menüsü), butonlu canlı kontrol paneli (⏯️ ⏭️ ⏹️ 🔁 🔀 🔉 🔊 📋 ❤️), `/queue`, `/nowplaying` (ilerleme çubuğu), `/volume`, `/loop`, `/shuffle`, `/remove`, `/skipto`, `/clearqueue`, `/favori`, `/favoriler`, otomatik kanal boşaltma & `imageio-ffmpeg` yedeği |
+| 🛡️ **Moderasyon & Ayarlar** | `/ban`, `/unban`, `/kick`, `/timeout`, `/untimeout`, `/warn`, `/warnings`, `/clearwarnings`, `/clear`, `/slowmode`, `/lock`, `/unlock`, `/nick`, `/rol`, `/ayarlar` (hoş geldin, log, AFK kanalı, otomatik rol), `/duyuru` |
+| 💰 **Ekonomi (Sezar Coin)** | `/bakiye`, `/gunluk` (seri bonusu), `/calis`, `/yatir`, `/cek`, `/gonder`, `/bahis`, `/slot`, `/zenginler` |
+| 📊 **Seviye & İstatistik** | Otomatik XP & seviye atlama, `/rank`, `/siralama`, `/stats`, `/userstats` |
+| 🎮 **Eğlence & Oyunlar** | `/tkm` (butonlu Taş-Kağıt-Makas), `/kelimeoyunu`, `/kelimebitir`, `/sayitahmin`, `/zar`, `/yazitura`, `/8ball`, `/sec`, `/ship`, `/espri`, `/soz` |
+| 🛠️ **Araçlar** | `/anket` (butonlu canlı yüzde barlı anket), `/hatirlat` (kalıcı SQLite hatırlatıcı), `/hava`, `/doviz`, `/hesapla`, `/sifre`, `/qr`, `/avatar`, `/kullanicibilgi`, `/sunucubilgi`, `/steamprofil`, `/ping` |
+| 💬 **Sohbet, AFK & Yardım** | `/afk` (metin + ses AFK taşıyıcı), `/sorusor`, `/sohbet`, `/help` (kategorili açılır menü), `/botbilgi`, `/davet` |
 
-- 🎵 **Music Player**: Play, pause, and manage music from YouTube
-- 💬 **Chat AI**: Answer questions and engage in conversations
-- 🎮 **Steam Profile**: View Steam user information
-- 📊 **Speed Test**: Test the server's internet speed
-- 🎲 **Word Game**: Play Turkish word game with special linguistic rules
-- 🔧 **Moderation**: Basic moderation tools for server management
-- 📈 **Statistics**: Track message statistics and user activity
+---
 
-## 📋 Commands
+## 🚀 Wispbyte.com Üzerinde Kurulum Rehberi
 
-### 🎵 Music Commands
-| Command | Description |
-|---------|-------------|
-| `/play <song name or URL>` | Play music from YouTube |
-| `/pause` | Pause the current song |
-| `/resume` | Resume paused music |
-| `/stop` | Stop the music playback |
-| `/join` | Join your voice channel |
-| `/leave` | Leave the voice channel |
+Sezar Bot v2.0, **Wispbyte.com** (Pterodactyl tabanlı Python sunucuları) üzerinde sorunsuz çalışacak şekilde optimize edilmiştir:
+- **Otomatik FFmpeg Desteği:** Sistemde `ffmpeg` yüklü olmasa bile `imageio-ffmpeg` üzerinden gömülü FFmpeg otomatik bulunur.
+- **Düşük RAM & Disk Kullanımı:** Şarkılar diske indirilmez, doğrudan stream edilir; log dosyaları otomatik döndürülür (max 2MB); boş ses kanalından otomatik ayrılır.
+- **Python 3.10 – 3.13 Uyumlu:** Python 3.13 için `audioop-lts` otomatik yüklenir.
 
-### 💬 Chat Commands
-| Command | Description |
-|---------|-------------|
-| `/sorusor <question>` | Ask a question to the bot |
-| `/sohbet <message>` | Chat with the bot |
-| `@Sezar Bot <message>` | Mention the bot to start a conversation |
+### Adım Adım Kurulum
 
-### 🛠️ Utility Commands
-| Command | Description |
-|---------|-------------|
-| `/steamprofil <username>` | Show Steam profile information |
-| `/speedtest` | Run an internet speed test |
-| `/sunucubilgi` | Display server information |
-| `/botbilgi` | Display technical information about the bot |
-| `/help [command]` | Show help information for all commands or a specific one |
+1. **Dosyaları Yükle:** Bu repoyu Wispbyte sunucuna Git üzerinden bağla veya dosyaları dosya yöneticisinden (SFTP / Files) yükle.
+2. **Discord Developer Portal Ayarları:**
+   - [Discord Developer Portal](https://discord.com/developers/applications) → Bot sekmesinden şu **Privileged Gateway Intents** seçeneklerini aç:
+     - ✅ **Server Members Intent**
+     - ✅ **Message Content Intent**
+3. **Ortam Değişkenleri (`.env` veya Wispbyte Startup/Variables):**
+   - `.env.example` dosyasını `.env` olarak kopyala ve `DISCORD_BOT_TOKEN` değerini gir:
+     ```env
+     DISCORD_BOT_TOKEN=senin_bot_tokenin
+     COMMAND_PREFIX=!
+     STEAM_API_KEY=
+     ```
+4. **Wispbyte Startup Ayarları:**
+   - **App Py File (Başlatma Dosyası):** `start.py` (veya doğrudan `main.py`)
+   - **Auto-install requirements:** `requirements.txt` otomatik kurulur.
+5. **YouTube Bot Doğrulaması (İsteğe Bağlı):**
+   - Eğer veri merkezi IP'si nedeniyle YouTube *"Sign in to confirm you're not a bot"* uyarısı verirse, tarayıcından dışa aktardığın `cookies.txt` dosyasını ana dizine atman yeterlidir; bot bunu otomatik algılar.
+6. **Sunucuyu Başlat (Start):** Konsolda `✅ Global slash komutları senkronize edildi` mesajını gördüğünde botun Discord'da hazır!
 
-### 🎲 Word Game Commands
-| Command | Description |
-|---------|-------------|
-| `/kelimeoyunu` | Start the Turkish word game |
-| `/bitir` | End the active word game |
+---
 
-### 🔒 Moderation Commands
-| Command | Description |
-|---------|-------------|
-| `/warn <member> <reason>` | Warn a server member |
-| `/warnings <member>` | Show warnings for a server member |
-
-## 💻 Self-Hosting
-
-### Prerequisites
-- Python 3.11 or higher
-- Discord Bot Token
-- Steam API Key (for Steam features)
-- FFmpeg (for voice support)
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/discord_sezar_bot.git
-   cd discord_sezar_bot
-   ```
-
-2. Create an environment file:
-   ```bash
-   echo "DISCORD_BOT_TOKEN=your_token_here" > .env
-   echo "STEAM_API_KEY=your_api_key_here" >> .env
-   ```
-
-3. Install the required packages:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Run the bot:
-   ```bash
-   python main.py
-   ```
-
-### Docker Support
-
-You can also run the bot using Docker:
+## 💻 Yerel (Local) Kurulum
 
 ```bash
-docker-compose up -d
+git clone https://github.com/ibrahimsezer/discord_sezar_bot.git
+cd discord_sezar_bot
+pip install -r requirements.txt
+cp .env.example .env
+# .env içine DISCORD_BOT_TOKEN değerini yaz
+python start.py
 ```
 
-To free up disk space when needed:
-```bash
-bash docker-cleanup.sh
-```
+---
 
-## 🎮 Status Messages
+## 📜 Lisans
 
-Sezar Bot regularly changes its status to highlight different features:
-- 🎵 Listening to "Music | /play"
-- 🎮 Playing "Steam info | /steamprofil"
-- 👀 Watching "Your questions | /sorusor"
-- 🏆 Competing in "Fastest bot | /speedtest"
-
-## 🔗 Invite
-
-[Click here](https://discord.com/oauth2/authorize?client_id=1369772830937317437) to add Sezar Bot to your server!
-
-## 🤝 Contributing
-
-Contributions are welcome! Feel free to submit issues or pull requests if you have suggestions for improvements or new features.
-
-## 📜 License
-
-This project is open-source. Please include appropriate credits if you fork or modify it.
+MIT Lisansı altında dağıtılmaktadır.
