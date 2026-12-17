@@ -95,6 +95,7 @@ class Track:
     requester_id: int = 0
     requester_name: str = "Bilinmiyor"
     stream_url: Optional[str] = None
+    http_headers: Optional[Dict[str, str]] = None
 
 
 @dataclass
@@ -320,11 +321,6 @@ class YoutubeMusic(commands.Cog):
             "ignoreerrors": True,
             "skip_download": True,
             "extract_flat": "in_playlist" if extract_flat else False,
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android", "ios", "web"],
-                }
-            },
         }
         cookies_path = os.getenv("YOUTUBE_COOKIES_PATH", "cookies.txt")
         if cookies_path and os.path.isfile(cookies_path):
@@ -377,6 +373,7 @@ class YoutubeMusic(commands.Cog):
                     requester_id=requester.id,
                     requester_name=requester.display_name,
                     stream_url=stream_url,
+                    http_headers=entry.get("http_headers") if not is_playlist_url else None,
                 )
             )
             if len(tracks) >= 50:  # Cap playlist size to protect Wispbyte memory
@@ -404,6 +401,7 @@ class YoutubeMusic(commands.Cog):
         track.duration = int(info.get("duration") or track.duration or 0)
         track.thumbnail = info.get("thumbnail") or track.thumbnail
         track.uploader = info.get("uploader") or info.get("channel") or track.uploader
+        track.http_headers = info.get("http_headers") or track.http_headers
         return info.get("url")
 
     async def _ensure_voice(self, ctx: commands.Context) -> Optional[discord.VoiceClient]:
@@ -496,10 +494,17 @@ class YoutubeMusic(commands.Cog):
                 return
 
             try:
+                before_opts = FFMPEG_BEFORE_OPTIONS
+                if next_track.http_headers:
+                    ua = next_track.http_headers.get("User-Agent")
+                    if ua:
+                        safe_ua = ua.replace('"', "")
+                        before_opts = f'{before_opts} -user_agent "{safe_ua}"'
+
                 audio_source = discord.FFmpegPCMAudio(
                     stream_url,
                     executable=self.ffmpeg_path,
-                    before_options=FFMPEG_BEFORE_OPTIONS,
+                    before_options=before_opts,
                     options=FFMPEG_OPTIONS,
                 )
                 volume_source = discord.PCMVolumeTransformer(audio_source, volume=state.volume)
