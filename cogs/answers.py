@@ -1,153 +1,130 @@
-import os
-import discord
 import random
 import re
+
+import discord
 from discord.ext import commands
 
+
 class Answer(commands.Cog):
-    def __init__(self, bot):
+    """Soru-cevap ve doğal sohbet modülü."""
+
+    def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.responses = [
             "Kesinlikle katılıyorum!",
-            "Bence haklı değilsiniz.",
-            "Belki de öyledir.",
-            "Bilmiyorum, ama denemeye değer olabilir.",
-            "Bu konuyu düşünmem gerekiyor.",
-            "Bunu yapmayı düşünebilirsiniz.",
-            "Bunu yapmak istemeyebilirsiniz.",
-            "Öyle düşünmüyorum.",
-            "Evet, bence denemelisiniz!",
+            "Bence bu konuyu tekrar değerlendirmelisin.",
+            "Belki de öyledir, kim bilir!",
+            "Denemeye kesinlikle değer!",
+            "Sezar'ın stratejisine göre bu doğru bir hamle.",
+            "Şu an için beklemek daha mantıklı olabilir.",
+            "Evet, bence harekete geçmelisin!",
+            "Pek sanmıyorum ama şansını deneyebilirsin.",
         ]
-        
-        # Greetings and casual chat responses
+
         self.greetings = {
-            r"merhaba|selam|hey|hi|hello|sa|sea|selamün aleyküm|selamun aleykum": [
-                "Aleykümselam!",
-                "Merhaba! Nasılsınız?",
-                "Hoş geldiniz!",
-                "Merhaba! Nasıl yardımcı olabilirim?",
-                "Selamlar! Bugün size nasıl yardım edebilirim?",
-                "Merhaba! Ne yapıyorsunuz?",
+            r"\b(merhaba|selam|hey|hi|hello|sa|sea|selamün aleyküm|selamun aleykum)\b": [
+                "Aleykümselam! Hoş geldin!",
+                "Merhaba! Bugün sana nasıl yardımcı olabilirim?",
+                "Selamlar! Müzik mi açalım yoksa biraz sohbet mi edelim?",
+                "Hoş geldin! Tüm özelliklerim için `/help` yazabilirsin.",
             ],
-            r"nasılsın|naber|ne haber": [
-                "İyiyim, teşekkür ederim, sizi sormalı?",
-                "İyiyim, teşekkürler! Siz nasılsınız?",
-                "Gayet iyiyim! Siz nasılsınız?",
-                "Bir bot olarak her zamanki gibiyim. Siz nasılsınız?",
-                "Hizmetinizdeyim, her şey yolunda!",
+            r"\b(nasılsın|nasilsin|naber|ne haber)\b": [
+                "Harikayım, sunucular tıkır tıkır çalışıyor! Sen nasılsın?",
+                "İyiyim, teşekkürler! Senden ne haber?",
+                "Her zamanki gibi enerjik ve hizmetindeyim! Sen nasılsın?",
             ],
-            r"teşekkür|teşekkürler|sağol": [
-                "Rica ederim!",
-                "Ne demek, her zaman!",
+            r"\b(teşekkür|tesekkur|teşekkürler|sağol|sagol|eyvallah)\b": [
+                "Rica ederim, ne demek!",
+                "Her zaman yanındayım!",
                 "Yardımcı olabildiysem ne mutlu bana!",
-                "Bir şey değil, başka bir konuda yardıma ihtiyacınız olursa buradayım.",
-            ]
+            ],
         }
-        
-        # Different categories of questions with specific answers
+
         self.categorized_answers = {
             "time": [
-                "Şu anki saate göre...",
-                "Zamanı geldiğinde göreceğiz!",
-                "Zamanın her şeyi göstereceğine inanıyorum.",
+                "Zamanı geldiğinde her şey netleşecek!",
+                "Doğru zaman tam da harekete geçtiğin andır.",
+                "Biraz sabır, çok yakında göreceğiz!",
             ],
             "decision": [
-                "Bu sizin kararınız olmalı, ama denemeyi düşünebilirsiniz.",
-                "Bunu yapmak istediğinize gerçekten emin misiniz?",
-                "Eğer gerçekten istiyorsanız yapmalısınız!",
-                "Bazen beklemek en iyisidir.",
+                "İçgüdülerine güven, ama planlı ol!",
+                "Eğer gerçekten istiyorsan hemen başla!",
+                "Riskleri tartıp öyle karar vermen en iyisi.",
             ],
             "prediction": [
-                "Geleceği görebilseydim size söylerdim!",
+                "Olasılıklar oldukça olumlu görünüyor!",
                 "Büyük ihtimalle evet!",
-                "Sanırım bu gerçekleşmeyecek.",
-                "Olasılıklar olumlu görünüyor!",
+                "Şu an belirsiz ama senin çabanla mümkün.",
             ],
             "identity": [
-                "Ben Discord Sezar Bot'um! Size yardımcı olmak için buradayım.",
-                "Ben bir Discord yardım botuyum. Size nasıl yardımcı olabilirim?",
-                "Ben Discord üzerinde çalışan bir sohbet ve yardım botuyum.",
-                "Adım Sezar Bot! Sorularınızı cevaplamak ve yardımcı olmak için buradayım.",
-            ]
+                "Ben **Sezar Bot**! YouTube müzik, moderasyon, ekonomi, oyunlar ve araçlarla sunucunun yardımcısıyım.",
+                "Adım Sezar Bot! `/help` yazarak yapabildiğim onlarca özelliği görebilirsin.",
+            ],
         }
 
-    @commands.hybrid_command(name="sorusor", description="Bir cevap istiyorsan alırsın")
-    async def ask_question(self, ctx, *, question: str):
-        # Categorize the question if possible
-        if any(word in question.lower() for word in ["kimsin", "sen kimsin", "kendini tanıt", "bot musun", "nesin sen"]):
-            response = random.choice(self.categorized_answers["identity"])
-        elif any(word in question.lower() for word in ["ne zaman", "zaman", "süre", "saat"]):
-            response = random.choice(self.categorized_answers["time"])
-        elif any(word in question.lower() for word in ["yapmalı mıyım", "etmeli miyim", "karar", "seçmeli miyim"]):
-            response = random.choice(self.categorized_answers["decision"])
-        elif any(word in question.lower() for word in ["olacak mı", "gerçekleşecek mi", "başarılı olacak mıyım"]):
-            response = random.choice(self.categorized_answers["prediction"])
-        else:
-            response = random.choice(self.responses)
-            
-        # Create a nice embed for the answer
-        embed = discord.Embed(
-            description=f"{question} \n Bu soruya cevabım: {response}",
-            color=discord.Color.purple()
-        )        
-        await ctx.reply(embed=embed)
-        
-    @commands.hybrid_command(name="sohbet", description="Benimle sohbet et")
-    async def chat(self, ctx, *, message: str):
-        response = "Anlamadım, daha açık konuşabilir misiniz?"
-        
-        # Check for identity questions
-        if any(word in message.lower() for word in ["kimsin", "sen kimsin", "kendini tanıt", "bot musun", "nesin sen"]):
-            response = random.choice(self.categorized_answers["identity"])
-        else:
-            # Check for patterns in greetings
-            for pattern, replies in self.greetings.items():
-                if re.search(pattern, message.lower()):
-                    response = random.choice(replies)
-                    break
-                
-        await ctx.reply(response)
-        
-    @commands.Cog.listener()
-    async def on_message(self, message):
-        # Skip messages from bots including itself
-        if message.author.bot:
-            return
-            
-        # Only respond if the bot is mentioned
-        if self.bot.user.mentioned_in(message):
-            content = message.content.lower().replace(f'<@!{self.bot.user.id}>', '').replace(f'<@{self.bot.user.id}>', '').strip()
-            
-            # Check for identity questions
-            if any(word in content for word in ["kimsin", "sen kimsin", "kendini tanıt", "bot musun", "nesin sen"]):
-                await message.reply(random.choice(self.categorized_answers["identity"]))
-                return
-            
-            # Check if it's a question
-            if content.endswith("?"):
-                # Check for time related questions
-                if any(word in content for word in ["ne zaman", "zaman", "süre", "saat"]):
-                    response = random.choice(self.categorized_answers["time"])
-                # Check for decision related questions
-                elif any(word in content for word in ["yapmalı mıyım", "etmeli miyim", "karar", "seçmeli miyim"]):
-                    response = random.choice(self.categorized_answers["decision"])
-                # Check for prediction related questions
-                elif any(word in content for word in ["olacak mı", "gerçekleşecek mi", "başarılı olacak mıyım"]):
-                    response = random.choice(self.categorized_answers["prediction"])
-                # Use default responses for any other question
-                else:
-                    response = random.choice(self.responses)
-                await message.reply(response)
-                return
-                
-            # Check for greetings or other patterns
-            for pattern, replies in self.greetings.items():
-                if re.search(pattern, content):
-                    await message.reply(random.choice(replies))
-                    return
-                    
-            # Default response when bot is mentioned but no pattern matched
-            await message.reply("Merhaba! Bir şey mi sormak istiyorsunuz? `/sorusor` komutunu kullanabilirsiniz.")
+    def _pick_answer(self, text: str) -> str:
+        lower = text.lower()
+        if any(w in lower for w in ["kimsin", "sen kimsin", "kendini tanıt", "bot musun", "nesin sen"]):
+            return random.choice(self.categorized_answers["identity"])
+        if any(w in lower for w in ["ne zaman", "zaman", "süre", "saat"]):
+            return random.choice(self.categorized_answers["time"])
+        if any(w in lower for w in ["yapmalı mıyım", "etmeli miyim", "karar", "seçmeli miyim"]):
+            return random.choice(self.categorized_answers["decision"])
+        if any(w in lower for w in ["olacak mı", "gerçekleşecek mi", "başarılı olacak mıyım"]):
+            return random.choice(self.categorized_answers["prediction"])
+        return random.choice(self.responses)
 
-async def setup(bot):
+    @commands.hybrid_command(name="sorusor", description="Sezar Bot'a bir soru sorarsın ve cevap alırsın.")
+    async def ask_question(self, ctx: commands.Context, *, question: str):
+        response = self._pick_answer(question)
+        embed = discord.Embed(
+            title="💬 Sezar'ın Cevabı",
+            description=f"**Soru:** {question}\n**Cevap:** {response}",
+            color=discord.Color.purple(),
+        )
+        await ctx.reply(embed=embed)
+
+    @commands.hybrid_command(name="sohbet", description="Sezar Bot ile sohbet edersin.")
+    async def chat(self, ctx: commands.Context, *, message: str):
+        lower = message.lower()
+        if any(w in lower for w in ["kimsin", "sen kimsin", "kendini tanıt", "bot musun"]):
+            return await ctx.reply(random.choice(self.categorized_answers["identity"]))
+        for pattern, replies in self.greetings.items():
+            if re.search(pattern, lower):
+                return await ctx.reply(random.choice(replies))
+        await ctx.reply(self._pick_answer(message))
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.author.bot or not self.bot.user:
+            return
+        if not self.bot.user.mentioned_in(message) or message.mention_everyone:
+            return
+
+        content = (
+            message.content.replace(f"<@!{self.bot.user.id}>", "")
+            .replace(f"<@{self.bot.user.id}>", "")
+            .strip()
+        )
+        # Skip if it looks like a command invocation via mention prefix
+        if not content:
+            await message.reply("Merhaba! Komutlarımı görmek için `/help` yazabilirsin.")
+            return
+        first_word = content.split()[0].lower()
+        if self.bot.get_command(first_word):
+            return
+
+        lower = content.lower()
+        for pattern, replies in self.greetings.items():
+            if re.search(pattern, lower):
+                await message.reply(random.choice(replies))
+                return
+
+        if content.endswith("?"):
+            await message.reply(self._pick_answer(content))
+        else:
+            await message.reply("Merhaba! Bir şey mi sormak istiyorsun? `/help` veya `/sorusor` kullanabilirsin.")
+
+
+async def setup(bot: commands.Bot):
     await bot.add_cog(Answer(bot))

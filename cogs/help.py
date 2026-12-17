@@ -1,328 +1,246 @@
-# cogs/help.py
-
 import datetime
 import platform
+from typing import Dict, Optional
+
 import discord
 from discord.ext import commands
-import os
+
+HELP_CATEGORIES: Dict[str, Dict[str, str]] = {
+    "music": {
+        "label": "🎵 YouTube Müzik",
+        "desc": "Şarkı, arama, çalma listesi, butonlu kontrol paneli ve favoriler",
+        "commands": (
+            "`/play <şarkı/URL>` — YouTube'dan şarkı veya çalma listesi çalar\n"
+            "`/search <sorgu>` — İlk 5 YouTube sonucunu menüden seçerek çalar\n"
+            "`/pause` • `/resume` • `/stop` • `/skip` — Oynatma kontrolleri\n"
+            "`/nowplaying` (`/np`) — İlerleme çubuğu ve butonlu kontrol paneli\n"
+            "`/queue` (`/sira`) — Çalma sırasını gösterir\n"
+            "`/volume <0-150>` — Canlı ses seviyesi ayarı\n"
+            "`/loop <off|song|queue>` — Tekrar modunu değiştirir\n"
+            "`/shuffle` — Çalma sırasını karıştırır\n"
+            "`/remove <sıra>` • `/skipto <sıra>` • `/clearqueue` — Sıra yönetimi\n"
+            "`/join` • `/leave` — Ses kanalına katıl / ayrıl\n"
+            "`/favori` • `/favoriler` — Favori şarkı kaydet ve tek tıkla çal"
+        ),
+    },
+    "moderation": {
+        "label": "🛡️ Moderasyon & Ayarlar",
+        "desc": "Yasaklama, susturma, uyarı, kanal kilitleme ve sunucu ayarları",
+        "commands": (
+            "`/ban <üye> [sebep]` • `/unban <id>` — Üye yasakla / yasağı kaldır\n"
+            "`/kick <üye> [sebep]` — Üyeyi sunucudan at\n"
+            "`/timeout <üye> <dk> [sebep]` • `/untimeout <üye>` — Susturma\n"
+            "`/warn <üye> <sebep>` • `/warnings [üye]` • `/clearwarnings <üye>` — Uyarı sistemi\n"
+            "`/clear <sayı> [üye]` — Toplu mesaj silme (1-100)\n"
+            "`/slowmode <saniye>` — Kanal yavaş modu\n"
+            "`/lock` • `/unlock` — Kanalı kilitle / kilidi aç\n"
+            "`/nick <üye> [isim]` • `/rol <ekle|cikar> <üye> <rol>` — Üye yönetimi\n"
+            "`/ayarlar` — Hoş geldin, log, AFK kanalı ve otomatik rol ayarları\n"
+            "`/duyuru <başlık> <mesaj> [kanal]` — Şık duyuru embed'i gönder"
+        ),
+    },
+    "economy": {
+        "label": "💰 Ekonomi",
+        "desc": "Sezar Coin, günlük seri, banka, transfer ve şans oyunları",
+        "commands": (
+            "`/bakiye [üye]` — Cüzdan ve banka bakiyeni gösterir\n"
+            "`/gunluk` — Günlük Sezar Coin + seri bonusu al\n"
+            "`/calis` — Çalışarak coin kazan (30 dk bekleme)\n"
+            "`/yatir <miktar>` • `/cek <miktar>` — Banka işlemleri\n"
+            "`/gonder <üye> <miktar>` — Başka üyeye coin transfer et\n"
+            "`/bahis <yazi|tura> <miktar>` — Yazı-tura bahsi oyna\n"
+            "`/slot <miktar>` — Slot makinesi çevir\n"
+            "`/zenginler` — Sunucudaki en zengin 10 üye"
+        ),
+    },
+    "stats": {
+        "label": "📊 Seviye & İstatistik",
+        "desc": "XP kazanma, seviye kartı, liderlik tablosu ve sunucu verileri",
+        "commands": (
+            "`/rank [üye]` — Seviye, XP ilerleme çubuğu ve sunucu sıran\n"
+            "`/siralama` — En aktif ilk 10 üye liderlik tablosu\n"
+            "`/stats` — Sunucunun genel mesaj, üye ve ses istatistikleri\n"
+            "`/userstats [üye]` — Üyenin detaylı aktivite profili"
+        ),
+    },
+    "fun": {
+        "label": "🎮 Eğlence & Oyunlar",
+        "desc": "Butonlu oyunlar, kelime türetme, sayı tahmin ve eğlenceli araçlar",
+        "commands": (
+            "`/tkm` — Butonlu Taş-Kağıt-Makas\n"
+            "`/kelimeoyunu` • `/kelimebitir` — Türkçe son harf kelime oyunu\n"
+            "`/sayitahmin` — 1-100 arası sayı tahmin oyunu\n"
+            "`/zar [yüz]` • `/yazitura` — Zar at & yazı-tura\n"
+            "`/8ball <soru>` — Sihirli küreye soru sor\n"
+            "`/sec <seçenek1, seçenek2, ...>` — Rastgele karar verici\n"
+            "`/ship <üye1> [üye2]` — İki üye arasındaki uyum ölçer\n"
+            "`/espri` • `/soz` — Soğuk espriler ve Sezar'dan özlü sözler"
+        ),
+    },
+    "utilities": {
+        "label": "🛠️ Araçlar & Yardımcılar",
+        "desc": "Canlı anket, hatırlatıcı, hava durumu, döviz, QR ve Steam",
+        "commands": (
+            "`/anket <soru> <s1> <s2> [s3] [s4]` — Butonlu canlı anket\n"
+            "`/hatirlat <süre> <mesaj>` — Kalıcı zamanlı hatırlatıcı (ör: `15m`)\n"
+            "`/hava <şehir>` — Anlık hava durumu\n"
+            "`/doviz` — Canlı USD, EUR, GBP, CHF, JPY -> TRY kurları\n"
+            "`/hesapla <ifade>` — Güvenli hesap makinesi\n"
+            "`/sifre [uzunluk]` — Güçlü rastgele şifre üretici (sadece sana görünür)\n"
+            "`/qr <metin>` — Metin veya linkten QR kod oluştur\n"
+            "`/avatar [üye]` • `/kullanicibilgi [üye]` • `/sunucubilgi`\n"
+            "`/steamprofil <kullanıcı_adı>` • `/ping`"
+        ),
+    },
+    "general": {
+        "label": "💬 Sohbet, AFK & Bot",
+        "desc": "Sohbet, AFK modu, teknik bot bilgisi ve davet linki",
+        "commands": (
+            "`/afk [sebep]` — AFK moduna geç (etiketleyenlere otomatik bildirim)\n"
+            "`/sorusor <soru>` • `/sohbet <mesaj>` — Sezar Bot ile sohbet et\n"
+            "`/botbilgi` — Çalışma süresi, gecikme ve teknik bilgiler\n"
+            "`/davet` — Botu kendi sunucuna ekleme bağlantısı\n"
+            "`/help` (`/yardim`) — Bu interaktif yardım menüsü"
+        ),
+    },
+}
+
+
+class HelpCategorySelect(discord.ui.Select):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        options = [
+            discord.SelectOption(label="🏠 Genel Bakış", value="overview", description="Sezar Bot özet ve istatistikler")
+        ]
+        for key, info in HELP_CATEGORIES.items():
+            options.append(discord.SelectOption(label=info["label"], value=key, description=info["desc"][:95]))
+        super().__init__(placeholder="Bir kategori seç...", options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        choice = self.values[0]
+        if choice == "overview":
+            embed = build_overview_embed(self.bot)
+        else:
+            cat = HELP_CATEGORIES[choice]
+            embed = discord.Embed(
+                title=f"{cat['label']} Komutları",
+                description=cat["commands"],
+                color=discord.Color.blurple(),
+            )
+            embed.set_footer(text=f"Sezar Bot v{getattr(self.bot, 'version', '2.0.0')} • Hem / hem de ! öneki desteklenir")
+        await interaction.response.edit_message(embed=embed, view=self.view)
+
+
+class HelpView(discord.ui.View):
+    def __init__(self, bot: commands.Bot):
+        super().__init__(timeout=180)
+        self.add_item(HelpCategorySelect(bot))
+
+
+def build_overview_embed(bot: commands.Bot) -> discord.Embed:
+    version = getattr(bot, "version", "2.0.0")
+    total_cmds = len(bot.tree.get_commands())
+    embed = discord.Embed(
+        title="🤖 Sezar Bot — Yardım Merkezi",
+        description=(
+            "Sezar Bot; **YouTube Müzik**, **Moderasyon**, **Ekonomi**, **Seviye (XP)**, "
+            "**Eğlence** ve **Araçlar** modülleriyle sunucun için eksiksiz bir yardımcıdır.\n\n"
+            "Aşağıdaki menüden kategori seçerek tüm komutları inceleyebilirsin!"
+        ),
+        color=discord.Color.gold(),
+    )
+    embed.add_field(
+        name="📊 Hızlı Durum",
+        value=(
+            f"• Sürüm: `v{version}`\n"
+            f"• Komut Sayısı: `{total_cmds}` slash komutu\n"
+            f"• Sunucu Sayısı: `{len(bot.guilds)}`\n"
+            f"• Gecikme: `{round(bot.latency * 1000)}ms`"
+        ),
+        inline=True,
+    )
+    embed.add_field(
+        name="🚀 Popüler Komutlar",
+        value=(
+            "• `/play <şarkı>` — YouTube müzik\n"
+            "• `/gunluk` — Günlük Sezar Coin\n"
+            "• `/rank` — Seviye kartın\n"
+            "• `/anket` — Canlı butonlu anket"
+        ),
+        inline=True,
+    )
+    if bot.user and bot.user.avatar:
+        embed.set_thumbnail(url=bot.user.avatar.url)
+    embed.set_footer(text="Kategori seçmek için aşağıdaki açılır menüyü kullanın.")
+    return embed
+
 
 class Help(commands.Cog):
-    def __init__(self, bot):
+    """İnteraktif yardım menüsü, bot bilgisi ve davet bağlantısı."""
+
+    def __init__(self, bot: commands.Bot):
         self.bot = bot
-        self.version = "1.0.0"  # Bot versiyonu
-        self.github_repo = "https://github.com/ibrahimsezer/discord_sezar_bot"  # GitHub repo adresiniz
-        self.support_invite = "https://discord.com/oauth2/authorize?client_id=1369772830937317437"  # Destek sunucusu davet bağlantınız
-        self.bot_invite = f"https://discord.com/oauth2/authorize?client_id=1369772830937317437"
-    
-    @commands.hybrid_command(name="help", description="Tüm komutları gösterir")
-    async def help_command(self, ctx, *, command: str = None):
-        """
-        Yardım menüsü - belirli bir komut belirtilirse o komut hakkında detaylı bilgi verir
-        """
-        if command:
-            return await self.show_command_help(ctx, command)
-        
-        embed = discord.Embed(
-            title="🤖 Sezar Bot - Yardım Menüsü", 
-            description="Sezar Bot, Discord sunucunuz için müzik, sohbet ve araç özellikleri sunan çok amaçlı bir bottur.\n\n"
-                       "`/help <komut>` yazarak herhangi bir komut hakkında daha fazla bilgi alabilirsiniz.",
-            color=discord.Color.blue()
-        )
-        
-        # Bot bilgisi
-        embed.add_field(
-            name="🔍 Bot Bilgisi",
-            value=f"Sürüm: `v{self.version}`\n"
-                  f"Prefix: `/`\n"
-                  f"Sunucu Sayısı: `{len(self.bot.guilds)}`\n"
-                  f"Ping: `{round(self.bot.latency * 1000)}ms`",
-            inline=False
-        )
-        
-        # Müzik Komutları
-        embed.add_field(
-            name="🎵 Müzik Komutları",
-            value="`/play` - YouTube'dan müzik çalar\n"
-                  "`/pause` - Müziği duraklatır\n"
-                  "`/resume` - Müziği devam ettirir\n"
-                  "`/stop` - Müziği durdurur\n"
-                  "`/join` - Ses kanalına katılır\n"
-                  "`/leave` - Ses kanalından ayrılır",
-            inline=False
-        )
-        
-        # Sohbet Komutları
-        embed.add_field(
-            name="💬 Sohbet Komutları",
-            value="`/sorusor` - Sorularınızı cevaplayacak\n"
-                  "`/sohbet` - Botla sohbet edersiniz\n"
-                  "@Sezar Bot - Botu direkt etiketleyerek de konuşabilirsiniz",
-            inline=False
-        )
-        
-        # Araçlar
-        embed.add_field(
-            name="🛠️ Araçlar",
-            value="`/steamprofil` - Steam profil bilgilerini gösterir\n"
-                  "`/speedtest` - İnternet hız testi yapar\n"
-                  "`/botbilgi` - Bot hakkında detaylı teknik bilgileri gösterir",
-            inline=False
-        )
-        
-        # Moderasyon Komutları
-        embed.add_field(
-            name="🔒 Moderasyon Komutları",
-            value="`/ban` - Kullanıcıyı sunucudan yasaklar\n"
-                  "`/kick` - Kullanıcıyı sunucudan atar\n"
-                  "`/clear` - Belirtilen sayıda mesajı siler",
-            inline=False
-        )
-        
-        # İstatistik Komutları
-        embed.add_field(
-            name="📊 İstatistik Komutları",
-            value="`/stats` - Sunucu istatistiklerini gösterir\n"
-                  "`/userstats` - Kullanıcı istatistiklerini gösterir",
-            inline=False
-        )
-        
-        # Linkler
-        embed.add_field(
-            name="🔗 Bağlantılar",
-            value=f"[Bot'u Davet Et]({self.bot_invite}) | [Destek Sunucusu]({self.support_invite}) | [GitHub]({self.github_repo})",
-            inline=False
-        )
-        
-        # Footer bilgisi ve thumbnail
-        embed.set_footer(text=f"Sezar Bot v{self.version} | Geliştirici: joulesezarwatt")
-        if self.bot.user and self.bot.user.avatar:
-            embed.set_thumbnail(url=self.bot.user.avatar.url)
-        
-        await ctx.reply(embed=embed)
-    
-    async def show_command_help(self, ctx, command_name):
-        """Belirli bir komut hakkında detaylı bilgi gösterir"""
-        commands_info = {
-            "play": {
-                "description": "YouTube'dan müzik çalar",
-                "usage": "/play <şarkı adı veya URL>",
-                "example": "/play Daft Punk Get Lucky",
-                "category": "🎵 Müzik",
-                "permissions": "Ses kanalına bağlanma"
-            },
-            "pause": {
-                "description": "Çalan müziği duraklatır",
-                "usage": "/pause",
-                "example": "/pause",
-                "category": "🎵 Müzik",
-                "permissions": "Yok"
-            },
-            "resume": {
-                "description": "Duraklatılmış müziği devam ettirir",
-                "usage": "/resume",
-                "example": "/resume",
-                "category": "🎵 Müzik",
-                "permissions": "Yok"
-            },
-            "stop": {
-                "description": "Çalan müziği tamamen durdurur",
-                "usage": "/stop",
-                "example": "/stop",
-                "category": "🎵 Müzik",
-                "permissions": "Yok"
-            },
-            "join": {
-                "description": "Botu bulunduğunuz ses kanalına davet eder",
-                "usage": "/join",
-                "example": "/join",
-                "category": "🎵 Müzik",
-                "permissions": "Ses kanalına bağlı olma"
-            },
-            "leave": {
-                "description": "Botu ses kanalından çıkarır",
-                "usage": "/leave",
-                "example": "/leave",
-                "category": "🎵 Müzik",
-                "permissions": "Yok"
-            },
-            "sorusor": {
-                "description": "Sezar Bot'a bir soru sorarsınız",
-                "usage": "/sorusor <soru>",
-                "example": "/sorusor Bugün hava nasıl olacak?",
-                "category": "💬 Sohbet",
-                "permissions": "Yok"
-            },
-            "sohbet": {
-                "description": "Sezar Bot ile sohbet edersiniz",
-                "usage": "/sohbet <mesaj>",
-                "example": "/sohbet Merhaba, nasılsın?",
-                "category": "💬 Sohbet",
-                "permissions": "Yok"
-            },
-            "steamprofil": {
-                "description": "Belirtilen Steam kullanıcı adına ait profil bilgilerini gösterir",
-                "usage": "/steamprofil <kullanıcı_adı>",
-                "example": "/steamprofil gabelogannewell",
-                "category": "🛠️ Araçlar",
-                "permissions": "Yok"
-            },
-            "speedtest": {
-                "description": "Botun bulunduğu sunucudan internet hız testi yapar",
-                "usage": "/speedtest",
-                "example": "/speedtest",
-                "category": "🛠️ Araçlar",
-                "permissions": "Yok"
-            },
-            "botbilgi": {
-                "description": "Sezar Bot hakkında teknik bilgileri gösterir",
-                "usage": "/botbilgi",
-                "example": "/botbilgi",
-                "category": "🛠️ Araçlar",
-                "permissions": "Yok"
-            },
-            "ban": {
-                "description": "Belirtilen kullanıcıyı sunucudan yasaklar",
-                "usage": "/ban <@kullanıcı> [sebep]",
-                "example": "/ban @KullanıcıAdı Kurallara uymama",
-                "category": "🔒 Moderasyon",
-                "permissions": "Üyeleri Yasakla"
-            },
-            "kick": {
-                "description": "Belirtilen kullanıcıyı sunucudan atar",
-                "usage": "/kick <@kullanıcı> [sebep]",
-                "example": "/kick @KullanıcıAdı Uygunsuz davranış",
-                "category": "🔒 Moderasyon",
-                "permissions": "Üyeleri At"
-            },
-            "clear": {
-                "description": "Belirtilen sayıda mesajı siler",
-                "usage": "/clear <sayı>",
-                "example": "/clear 10",
-                "category": "🔒 Moderasyon",
-                "permissions": "Mesajları Yönet"
-            },
-            "help": {
-                "description": "Komutlar hakkında yardım gösterir",
-                "usage": "/help [komut]",
-                "example": "/help play",
-                "category": "ℹ️ Bilgi",
-                "permissions": "Yok"
-            },
-            "stats": {
-                "description": "Sunucu istatistiklerini gösterir",
-                "usage": "/stats",
-                "example": "/stats",
-                "category": "📊 İstatistik",
-                "permissions": "Yok"
-            },
-            "userstats": {
-                "description": "Kullanıcı istatistiklerini gösterir",
-                "usage": "/userstats [@kullanıcı]",
-                "example": "/userstats @KullanıcıAdı",
-                "category": "📊 İstatistik",
-                "permissions": "Yok"
-            }
-        }
-        
-        # Komut bilgisi mevcut mu kontrol et
-        if command_name.lower() not in commands_info:
-            return await ctx.reply(f"❌ `{command_name}` komutu hakkında bilgi bulunamadı.")
-        
-        # Komut bilgilerini al
-        cmd_info = commands_info[command_name.lower()]
-        
-        # Embed oluştur
-        embed = discord.Embed(
-            title=f"/{command_name} Komutu",
-            description=cmd_info["description"],
-            color=discord.Color.blue()
-        )
-        
-        embed.add_field(name="📋 Kategori", value=cmd_info["category"], inline=False)
-        embed.add_field(name="🔍 Kullanım", value=f"`{cmd_info['usage']}`", inline=False)
-        embed.add_field(name="📝 Örnek", value=f"`{cmd_info['example']}`", inline=False)
-        
-        if cmd_info["permissions"] != "Yok":
-            embed.add_field(name="🔒 Gerekli İzinler", value=cmd_info["permissions"], inline=False)
-        
-        embed.set_footer(text=f"Sezar Bot v{self.version} | Prefix: /")
-        
-        await ctx.reply(embed=embed)
-    
-    @commands.hybrid_command(name="botbilgi", description="Bot hakkında teknik bilgileri gösterir")
-    async def show_bot_info(self, ctx):
-        """Bot hakkında teknik bilgileri gösterir"""
-        # Bot başlangıç zamanını kontrol et
-        if not hasattr(self.bot, 'start_time'):
-            # Eğer start_time tanımlanmadıysa
-            uptime = "Tanımlanmadı"
+        self.github_repo = "https://github.com/ibrahimsezer/discord_sezar_bot"
+
+    @commands.hybrid_command(name="help", aliases=["yardim", "komutlar"], description="Kategorili interaktif yardım menüsünü açar.")
+    async def help_command(self, ctx: commands.Context, category: Optional[str] = None):
+        if category and category.lower() in HELP_CATEGORIES:
+            cat = HELP_CATEGORIES[category.lower()]
+            embed = discord.Embed(
+                title=f"{cat['label']} Komutları",
+                description=cat["commands"],
+                color=discord.Color.blurple(),
+            )
         else:
-            uptime = str(datetime.datetime.now() - self.bot.start_time).split('.')[0]
-            
-        bot_latency = round(self.bot.latency * 1000)  # ms cinsinden
-        
+            embed = build_overview_embed(self.bot)
+        await ctx.reply(embed=embed, view=HelpView(self.bot))
+
+    @commands.hybrid_command(name="botbilgi", aliases=["botinfo", "info"], description="Sezar Bot hakkında teknik bilgileri gösterir.")
+    async def show_bot_info(self, ctx: commands.Context):
+        start_time = getattr(self.bot, "start_time", None)
+        if start_time:
+            delta = datetime.datetime.now(datetime.timezone.utc) - start_time
+            uptime = str(delta).split(".")[0]
+        else:
+            uptime = "Bilinmiyor"
+
+        version = getattr(self.bot, "version", "2.0.0")
+        total_users = sum(g.member_count or 0 for g in self.bot.guilds)
+
         embed = discord.Embed(
             title="ℹ️ Sezar Bot - Teknik Bilgiler",
-            description=f"Sezar Bot v{self.version}, Discord sunucunuz için tasarlanmış çok amaçlı bir bottur.",
-            color=discord.Color.blue()
+            description=f"Sezar Bot **v{version}**, modern Discord.py 2.x mimarisi ile Wispbyte üzerinde çalışmaya hazır çok amaçlı bottur.",
+            color=discord.Color.blue(),
         )
-        
-        # Sunucu ve Kullanıcı İstatistikleri
-        embed.add_field(name="📊 Sunucu Sayısı", value=f"{len(self.bot.guilds):,}", inline=True)
-        total_users = sum(g.member_count for g in self.bot.guilds)
-        embed.add_field(name="👥 Toplam Kullanıcı", value=f"{total_users:,}", inline=True)
-        embed.add_field(name="🌐 Shard Sayısı", value=f"{self.bot.shard_count or 1}", inline=True)
-        
-        # Performans Bilgileri
-        embed.add_field(name="📡 Gecikme", value=f"{bot_latency}ms", inline=True)
-        embed.add_field(name="⏱️ Çalışma Süresi", value=uptime, inline=True)
-        
-        # Teknik Bilgiler
-        embed.add_field(name="🤖 Bot ID", value=f"{self.bot.user.id}", inline=True)
-        embed.add_field(name="🔧 Discord.py", value=f"v{discord.__version__}", inline=True)
-        embed.add_field(name="🐍 Python", value=f"v{platform.python_version()}", inline=True)
-        embed.add_field(name="💻 İşletim Sistemi", value=f"{platform.system()} {platform.release()}", inline=True)
-        
-        # Bağlantılar
-        embed.add_field(
-            name="🔗 Bağlantılar",
-            value=f"[Bot'u Davet Et]({self.bot_invite}) | [Destek Sunucusu]({self.support_invite}) | [GitHub]({self.github_repo})",
-            inline=False
-        )
-        
-        # Footer ve Thumbnail
-        embed.set_footer(text="Geliştirici: joulesezarwatt | Son Güncelleme: 01.05.2025")
+        embed.add_field(name="📊 Sunucular", value=f"`{len(self.bot.guilds):,}`", inline=True)
+        embed.add_field(name="👥 Kullanıcılar", value=f"`{total_users:,}`", inline=True)
+        embed.add_field(name="📡 Gecikme", value=f"`{round(self.bot.latency * 1000)}ms`", inline=True)
+        embed.add_field(name="⏱️ Çalışma Süresi", value=f"`{uptime}`", inline=True)
+        embed.add_field(name="🔧 Discord.py", value=f"`v{discord.__version__}`", inline=True)
+        embed.add_field(name="🐍 Python", value=f"`v{platform.python_version()}`", inline=True)
+        embed.add_field(name="💻 Sistem", value=f"`{platform.system()} {platform.release()}`", inline=True)
+        embed.add_field(name="📦 Modül Sayısı", value=f"`{len(self.bot.cogs)}`", inline=True)
+        embed.add_field(name="⚡ Slash Komutu", value=f"`{len(self.bot.tree.get_commands())}`", inline=True)
         if self.bot.user and self.bot.user.avatar:
             embed.set_thumbnail(url=self.bot.user.avatar.url)
-        
-        await ctx.reply(embed=embed)
-        
-    @commands.hybrid_command(name="davet", description="Bot'u sunucunuza davet etmek için bağlantı verir")
-    async def invite(self, ctx):
-        """Bot'u sunucunuza davet etmek için bağlantı verir"""
-        embed = discord.Embed(
-            title="🤖 Sezar Bot'u Davet Et!",
-            description="Aşağıdaki bağlantıya tıklayarak Sezar Bot'u kendi sunucunuza ekleyebilirsiniz.",
-            color=discord.Color.green()
-        )
-        
-        embed.add_field(
-            name="📩 Davet Bağlantısı",
-            value=f"[Sezar Bot'u Ekle]({self.bot_invite})",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="🔗 Diğer Bağlantılar",
-            value=f"[Destek Sunucusu]({self.support_invite}) | [GitHub]({self.github_repo})",
-            inline=False
-        )
-        
-        embed.set_footer(text=f"Sezar Bot v{self.version} | Geliştirici: joulesezarwatt")
-        if self.bot.user and self.bot.user.avatar:
-            embed.set_thumbnail(url=self.bot.user.avatar.url)
-            
+        embed.set_footer(text=f"GitHub: {self.github_repo}")
         await ctx.reply(embed=embed)
 
-async def setup(bot):
+    @commands.hybrid_command(name="davet", aliases=["invite"], description="Sezar Bot'u kendi sunucuna eklemek için davet bağlantısı verir.")
+    async def invite(self, ctx: commands.Context):
+        client_id = self.bot.user.id if self.bot.user else "1369772830937317437"
+        invite_url = (
+            f"https://discord.com/oauth2/authorize?client_id={client_id}"
+            "&permissions=8&scope=bot%20applications.commands"
+        )
+        embed = discord.Embed(
+            title="🔗 Sezar Bot'u Sunucuna Ekle!",
+            description=f"[Buraya tıklayarak Sezar Bot'u sunucuna davet edebilirsin.]({invite_url})",
+            color=discord.Color.green(),
+        )
+        embed.add_field(name="💻 Kaynak Kodu", value=f"[GitHub Deposu]({self.github_repo})", inline=False)
+        await ctx.reply(embed=embed)
+
+
+async def setup(bot: commands.Bot):
     await bot.add_cog(Help(bot))
