@@ -1,1 +1,25 @@
+# Environment & Secrets
 .env
+cookies.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Database & Logs
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.log.*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

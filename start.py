@@ -1,95 +1,79 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
-Bot Startup Script with FFmpeg Verification
-------------------------------------------
-This script verifies FFmpeg installation before starting the bot.
+Sezar Discord Bot - Wispbyte & Docker Startup Launcher
+------------------------------------------------------
+Verifies environment, locates FFmpeg (with imageio-ffmpeg fallback),
+and launches main.py cleanly.
 """
 
 import os
-import sys
-import subprocess
-import shutil
 import platform
-import time
+import shutil
+import subprocess
+import sys
 
-def verify_ffmpeg():
-    """Verify FFmpeg installation and set environment variable if needed"""
-    print("Verifying FFmpeg installation...")
-    
-    # First check environment variable
-    ffmpeg_env = os.environ.get('FFMPEG_PATH')
-    if ffmpeg_env and os.path.exists(ffmpeg_env):
-        print(f"✅ Using FFmpeg from environment variable: {ffmpeg_env}")
-        return ffmpeg_env
-    
-    # Check if ffmpeg is in PATH
-    ffmpeg_path = shutil.which('ffmpeg')
-    if ffmpeg_path:
-        print(f"✅ Found FFmpeg in system PATH: {ffmpeg_path}")
-        os.environ['FFMPEG_PATH'] = ffmpeg_path
-        return ffmpeg_path
-    
-    # Check common locations based on platform
-    if platform.system() == 'Windows':
-        common_locations = [
-            r'C:\ffmpeg\bin\ffmpeg.exe',
-            r'C:\Program Files\ffmpeg\bin\ffmpeg.exe',
-            r'C:\Program Files (x86)\ffmpeg\bin\ffmpeg.exe'
+
+def resolve_ffmpeg() -> str | None:
+    """Locate FFmpeg via env, PATH, common paths, or imageio-ffmpeg."""
+    env_path = os.environ.get("FFMPEG_PATH")
+    if env_path and os.path.isfile(env_path):
+        print(f"✅ FFmpeg ortam değişkeninden bulundu: {env_path}")
+        return env_path
+
+    in_path = shutil.which("ffmpeg")
+    if in_path:
+        print(f"✅ FFmpeg sistem PATH içinde bulundu: {in_path}")
+        os.environ["FFMPEG_PATH"] = in_path
+        return in_path
+
+    if platform.system() == "Windows":
+        candidates = [
+            r"C:\ffmpeg\bin\ffmpeg.exe",
+            r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
+            r"C:\Program Files (x86)\ffmpeg\bin\ffmpeg.exe",
         ]
     else:
-        # Linux/Mac locations
-        common_locations = [
-            '/usr/bin/ffmpeg',
-            '/usr/local/bin/ffmpeg',
-            '/opt/ffmpeg/bin/ffmpeg'
+        candidates = [
+            "/usr/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/opt/ffmpeg/bin/ffmpeg",
+            "/home/container/ffmpeg",
         ]
-    
-    # Check each location
-    for location in common_locations:
-        if os.path.exists(location):
-            print(f"✅ Found FFmpeg at: {location}")
-            os.environ['FFMPEG_PATH'] = location
-            return location
-    
-    # If we reach this point, FFmpeg wasn't found
-    print("❌ FFmpeg not found in any common location")
-    
-    if platform.system() == 'Windows':
-        print("\nPlease install FFmpeg:")
-        print("1. Download FFmpeg from https://ffmpeg.org/download.html")
-        print("2. Extract to C:\\ffmpeg")
-        print("3. Add C:\\ffmpeg\\bin to your PATH environment variable")
-    else:
-        print("\nPlease install FFmpeg:")
-        print("sudo apt update && sudo apt install -y ffmpeg")
-    
-    # In Docker, we should never reach this point because FFmpeg is installed in the Dockerfile
-    if os.path.exists('/.dockerenv'):
-        print("\n⚠️ Running in Docker but FFmpeg not found!")
-        print("This shouldn't happen if your Dockerfile is set up correctly.")
-        print("Check your Dockerfile and ensure FFmpeg is being installed.")
-    
+
+    for path in candidates:
+        if os.path.isfile(path):
+            print(f"✅ FFmpeg bulundu: {path}")
+            os.environ["FFMPEG_PATH"] = path
+            return path
+
+    # Fallback: bundled static FFmpeg binary from imageio-ffmpeg (great for Wispbyte!)
+    try:
+        import imageio_ffmpeg
+
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+        if bundled and os.path.isfile(bundled):
+            print(f"✅ FFmpeg (imageio-ffmpeg) üzerinden bulundu: {bundled}")
+            os.environ["FFMPEG_PATH"] = bundled
+            return bundled
+    except Exception as exc:
+        print(f"⚠️ imageio-ffmpeg kontrolünde hata: {exc}")
+
+    print("❌ FFmpeg bulunamadı! Müzik özelliği çalışmayabilir.")
     return None
 
-def start_bot():
-    """Start the main bot process"""
-    print("\n🚀 Starting Discord bot...\n")
-    
-    # Use execv to replace the current process with the bot
-    # This ensures proper signal handling
-    os.execv(sys.executable, [sys.executable, 'main.py'])
+
+def main() -> None:
+    print(f"🤖 Sezar Discord Bot başlatılıyor ({platform.system()} | Python {platform.python_version()})")
+    resolve_ffmpeg()
+
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    main_py = os.path.join(script_dir, "main.py")
+
+    if platform.system() == "Windows":
+        sys.exit(subprocess.call([sys.executable, main_py]))
+    else:
+        os.execv(sys.executable, [sys.executable, main_py])
+
 
 if __name__ == "__main__":
-    print(f"🤖 Initializing Sezar Discord Bot on {platform.system()}")
-    print(f"Python {platform.python_version()}")
-    
-    # Verify FFmpeg installation
-    ffmpeg_path = verify_ffmpeg()
-    if not ffmpeg_path and not os.path.exists('/.dockerenv'):
-        # Only exit if not in Docker and FFmpeg not found
-        # In Docker, we'll try to continue since it might be at an unexpected path
-        print("⚠️ FFmpeg not found but continuing anyway...")
-        time.sleep(2)  # Give user time to read the warning
-    
-    # Start the bot
-    start_bot()
+    main()
