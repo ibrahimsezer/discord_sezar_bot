@@ -1,226 +1,189 @@
-# cogs/welcome.py
-import discord
-from discord.ext import commands
-import random
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
+import random
+from typing import Optional
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from database import get_guild_settings
+
 
 class Welcome(commands.Cog):
-    def __init__(self, bot):
+    """Hoş geldin sistemi, otomatik rol, sunucu bilgisi ve duyuru aracı."""
+
+    def __init__(self, bot: commands.Bot):
         self.bot = bot
-        self.version = "1.0.0"
-        self.support_server = "https://discord.com/oauth2/authorize?client_id=1369772830937317437"
-        
-        # Hoş geldin mesajları çeşitleri
         self.welcome_messages = [
             "🎉 Aramıza hoş geldin {user}! Seni burada görmek harika!",
             "🌟 {user} topluluğumuza katıldı! Merhaba ve hoş geldin!",
             "🚀 {user} sunucuya iniş yaptı! Hoş geldin!",
-            "✨ {user} bize katıldı! Merhaba ve sunucumuza hoş geldin!",
-            "🔥 {user} topluluğa katıldı! Seninle tanışmak için sabırsızlanıyoruz!"
+            "✨ {user} bize katıldı! Keyifli vakit geçirmeni dileriz!",
+            "🔥 {user} aramıza katıldı! Seninle tanışmak için sabırsızlanıyoruz!",
         ]
 
     @commands.Cog.listener()
-    async def on_guild_join(self, guild):
-        """Bot bir sunucuya eklendiğinde çalışır"""
-        # Mesaj gönderilecek uygun kanalı bul (genel sohbet, hoşgeldin, bot komutları vb.)
+    async def on_guild_join(self, guild: discord.Guild):
         channel = None
-        
-        # Önce "genel", "sohbet", "hoşgeldin" veya "bot" içeren kanalları ara
         for ch in guild.text_channels:
-            channel_name = ch.name.lower()
-            if any(name in channel_name for name in ["genel", "chat", "sohbet", "hoşgeldin", "welcome", "bot"]):
+            if any(w in ch.name.lower() for w in ["genel", "chat", "sohbet", "hoşgeldin", "welcome", "bot"]):
                 if ch.permissions_for(guild.me).send_messages:
                     channel = ch
                     break
-        
-        # Eğer uygun kanal bulunamadıysa, yazma izni olan ilk kanalı seç
         if not channel:
             for ch in guild.text_channels:
                 if ch.permissions_for(guild.me).send_messages:
                     channel = ch
                     break
-        
-        if channel:
-            embed = discord.Embed(
-                title="👋 Sezar Bot Sunucunuza Katıldı!",
-                description=f"Merhaba {guild.name}! Beni sunucunuza eklediğiniz için teşekkürler!",
-                color=discord.Color.gold()
-            )
-            
-            embed.add_field(
-                name="🚀 Başlangıç",
-                value="Komutlarımı görmek için `/help` komutunu kullanabilirsiniz.\n"
-                     "Herhangi bir komut hakkında detaylı bilgi için `/help <komut>` yazabilirsiniz.",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="🎵 Müzik Komutları",
-                value="YouTube'dan müzik çalmak için: `/play <şarkı adı>`\n"
-                     "Müziği durdurmak için: `/stop`",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="💬 Sohbet Özellikleri",
-                value="Sohbet etmek için: `/sohbet <mesaj>`\n"
-                     "Veya beni direkt etiketleyebilirsiniz: `@Sezar Bot <mesaj>`",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="🛠️ Diğer Özellikler",
-                value="Steam profilleri: `/steamprofil <kullanıcı_adı>`\n"
-                     "İnternet hız testi: `/speedtest`",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="🔧 Destek", 
-                value=f"Herhangi bir sorun veya öneriniz varsa, [destek sunucumuza]({self.support_server}) katılabilirsiniz.", 
-                inline=False
-            )
-            
-            # Görsel öğeler
-            embed.set_thumbnail(url=self.bot.user.avatar.url if self.bot.user.avatar else "")
-            embed.set_footer(text=f"Sezar Bot v{self.version} | /help komutu ile tüm komutları görebilirsiniz")
-            embed.timestamp = datetime.utcnow()
-            
+        if not channel:
+            return
+
+        embed = discord.Embed(
+            title="👋 Sezar Bot v2.0 Sunucunuza Katıldı!",
+            description=f"Merhaba **{guild.name}**! Beni sunucunuza eklediğiniz için teşekkürler.",
+            color=discord.Color.gold(),
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.add_field(
+            name="🎵 YouTube Müzik",
+            value="`/play <şarkı>` • `/search` • `/queue` • `/favoriler` + interaktif butonlar!",
+            inline=False,
+        )
+        embed.add_field(
+            name="🛡️ Moderasyon & Ayarlar",
+            value="`/ayarlar` ile hoş geldin, log, AFK kanalı ve otomatik rolü ayarlayabilirsin.",
+            inline=False,
+        )
+        embed.add_field(
+            name="🧭 Tüm Komutlar",
+            value="Kategorili yardım menüsü için `/help` yazman yeterli!",
+            inline=False,
+        )
+        if self.bot.user and self.bot.user.avatar:
+            embed.set_thumbnail(url=self.bot.user.avatar.url)
+        try:
             await channel.send(embed=embed)
-    
+        except discord.HTTPException:
+            pass
+
     @commands.Cog.listener()
-    async def on_member_join(self, member):
-        """Bir kullanıcı sunucuya katıldığında çalışır"""
-        # Sunucudan hoşgeldin kanalını bul
+    async def on_member_join(self, member: discord.Member):
+        guild = member.guild
+        settings = get_guild_settings(guild.id)
+
+        # Auto-role assignment if configured
+        auto_role_id = settings.get("auto_role_id")
+        if auto_role_id and not member.bot:
+            role = guild.get_role(auto_role_id)
+            if role and role < guild.me.top_role:
+                try:
+                    await member.add_roles(role, reason="Sezar Bot Otomatik Rol")
+                except discord.HTTPException:
+                    pass
+
         welcome_channel = None
-        
-        # Özel hoşgeldin kanalı ara
-        for channel in member.guild.text_channels:
-            channel_name = channel.name.lower()
-            if any(word in channel_name for word in ["hoşgeldin", "welcome", "giriş", "join"]):
-                if channel.permissions_for(member.guild.me).send_messages:
-                    welcome_channel = channel
-                    break
-        
-        # Hoşgeldin kanalı yoksa genel kanalı seç
+        if settings.get("welcome_channel_id"):
+            ch = guild.get_channel(settings["welcome_channel_id"])
+            if ch and isinstance(ch, discord.TextChannel) and ch.permissions_for(guild.me).send_messages:
+                welcome_channel = ch
+
         if not welcome_channel:
-            for channel in member.guild.text_channels:
-                if channel.permissions_for(member.guild.me).send_messages:
-                    welcome_channel = channel
-                    break
-        
-        # Kanal bulunmadıysa fonksiyonu sonlandır
+            for ch in guild.text_channels:
+                if any(w in ch.name.lower() for w in ["hoşgeldin", "hosgeldin", "welcome", "giriş", "giris", "join"]):
+                    if ch.permissions_for(guild.me).send_messages:
+                        welcome_channel = ch
+                        break
+
         if not welcome_channel:
             return
-            
-        # Rastgele bir hoşgeldin mesajı seç
-        welcome_message = random.choice(self.welcome_messages).format(user=member.mention)
-        
-        # Sunucuya katılan kaçıncı üye olduğunu hesapla
-        member_number = len([m for m in member.guild.members if not m.bot])
-        
+
+        welcome_text = random.choice(self.welcome_messages).format(user=member.mention)
+        human_count = len([m for m in guild.members if not m.bot])
+
         embed = discord.Embed(
-            title="🎉 Yeni Üye!",
-            description=f"{welcome_message}\n\n{member.guild.name} sunucusuna katılan {member_number}. üyesin!",
-            color=discord.Color.green()
+            title="🎉 Yeni Üye Katıldı!",
+            description=f"{welcome_text}\n\n**{guild.name}** sunucusunun **{human_count}.** üyesisin!",
+            color=discord.Color.green(),
+            timestamp=datetime.now(timezone.utc),
         )
-        
         embed.add_field(
-            name="📜 Öneriler",
-            value=f"• Kuralları okumayı unutma\n"
-                  f"• Kendini tanıtabilirsin\n"
-                  f"• Komutlarımı görmek için `/help` yaz",
-            inline=False
+            name="📜 Hızlı Başlangıç",
+            value="• Sunucu kurallarını okumayı unutma\n• Komutlar için `/help` yazabilirsin\n• Günlük ödülün için `/gunluk` kullan!",
+            inline=False,
         )
-        
-        # Kullanıcı avatarı ve sunucu bilgileri
-        embed.set_thumbnail(url=member.avatar.url if member.avatar else member.default_avatar.url)
-        embed.set_footer(text=f"{member.guild.name} | Katılma Tarihi")
-        embed.timestamp = member.joined_at
-        
-        welcome_msg = await welcome_channel.send(embed=embed)
-        
-        # Hoşgeldin mesajına emoji reaksiyonu ekle
+        embed.set_thumbnail(url=member.display_avatar.url)
+        embed.set_footer(text=f"{guild.name} • Sezar Bot")
+
         try:
-            await welcome_msg.add_reaction("👋")
-            await asyncio.sleep(0.5)
-            await welcome_msg.add_reaction("🎉")
-        except discord.errors.Forbidden:
+            msg = await welcome_channel.send(embed=embed)
+            await msg.add_reaction("👋")
+            await asyncio.sleep(0.3)
+            await msg.add_reaction("🎉")
+        except discord.HTTPException:
             pass
-    
-    @commands.hybrid_command(name="sunucubilgi", description="Sunucu hakkında bilgi verir")
-    async def server_info(self, ctx):
-        """Sunucu hakkında detaylı bilgi verir"""
+
+    @commands.hybrid_command(name="sunucubilgi", aliases=["serverinfo"], description="Sunucu hakkında detaylı bilgi verir.")
+    @commands.guild_only()
+    async def server_info(self, ctx: commands.Context):
         guild = ctx.guild
-        
-        # Online/offline üye sayılarını hesapla
-        total_members = guild.member_count
-        online_members = len([m for m in guild.members if m.status != discord.Status.offline and not m.bot])
+        total_members = guild.member_count or len(guild.members)
         bot_count = len([m for m in guild.members if m.bot])
-        
-        # Sunucu özellikleri
-        features_list = []
-        for feature in guild.features:
-            feature_name = feature.replace('_', ' ').title()
-            features_list.append(f"✓ {feature_name}")
-        
-        features_text = "\n".join(features_list) if features_list else "Özel özellik bulunmuyor"
-        
-        # Oluşturma tarihini ve süreyi hesapla
-        created_date = guild.created_at.strftime("%d/%m/%Y")
-        created_time = guild.created_at.strftime("%H:%M:%S")
-        delta = datetime.now(datetime.timezone.utc) - guild.created_at
-        days = delta.days
-        
+        human_count = max(0, total_members - bot_count)
+        days = (datetime.now(timezone.utc) - guild.created_at).days
+
         embed = discord.Embed(
-            title=f"📊 {guild.name} Sunucu Bilgileri",
-            description=f"{guild.description or 'Sunucu açıklaması yok'}",
-            color=discord.Color.blue()
+            title=f"📊 {guild.name} - Sunucu Bilgileri",
+            description=guild.description or "Sunucu açıklaması bulunmuyor.",
+            color=discord.Color.blue(),
+            timestamp=datetime.now(timezone.utc),
         )
-        
-        # Temel bilgiler
         embed.add_field(name="🆔 Sunucu ID", value=f"`{guild.id}`", inline=True)
-        embed.add_field(name="👑 Sunucu Sahibi", value=guild.owner.mention if guild.owner else "Bulunamadı", inline=True)
-        embed.add_field(name="🌍 Bölge", value=str(guild.preferred_locale).replace('-', ' ').title(), inline=True)
-        
-        # Üye istatistikleri
-        embed.add_field(name="👥 Toplam Üye", value=f"`{total_members:,}`", inline=True)
-        embed.add_field(name="🟢 Çevrimiçi Üye", value=f"`{online_members:,}`", inline=True)
-        embed.add_field(name="🤖 Bot Sayısı", value=f"`{bot_count:,}`", inline=True)
-        
-        # Kanal istatistikleri
-        embed.add_field(name="💬 Metin Kanalları", value=f"`{len(guild.text_channels):,}`", inline=True)
-        embed.add_field(name="🔊 Ses Kanalları", value=f"`{len(guild.voice_channels):,}`", inline=True)
-        embed.add_field(name="📁 Kategoriler", value=f"`{len(guild.categories):,}`", inline=True)
-        
-        # Emoji ve rol istatistikleri
-        embed.add_field(name="😄 Emoji Sayısı", value=f"`{len(guild.emojis):,}`", inline=True)
-        embed.add_field(name="🏷️ Rol Sayısı", value=f"`{len(guild.roles):,}`", inline=True)
-        embed.add_field(name="📆 Oluşturulma Süresi", value=f"`{days:,} gün`", inline=True)
-        
-        # Ekstra bilgiler
-        if len(features_list) > 0:
-            embed.add_field(name="✨ Özel Özellikler", value=features_text, inline=False)
-        
+        embed.add_field(name="👑 Sahip", value=guild.owner.mention if guild.owner else "Bilinmiyor", inline=True)
+        embed.add_field(name="📅 Yaş", value=f"`{days:,} gün`", inline=True)
+        embed.add_field(name="👥 Üyeler", value=f"Toplam: `{total_members:,}`\nİnsan: `{human_count:,}` • Bot: `{bot_count:,}`", inline=True)
         embed.add_field(
-            name="📅 Oluşturulma Tarihi", 
-            value=f"`{created_date}` tarihinde `{created_time}` saatinde oluşturuldu", 
-            inline=False
+            name="💬 Kanallar",
+            value=f"Metin: `{len(guild.text_channels)}` • Ses: `{len(guild.voice_channels)}` • Kategori: `{len(guild.categories)}`",
+            inline=True,
         )
-        
-        # Sunucu resmi
+        embed.add_field(
+            name="🚀 Boost & Roller",
+            value=f"Seviye: `{guild.premium_tier}` ({guild.premium_subscription_count} boost)\nRol: `{len(guild.roles)}` • Emoji: `{len(guild.emojis)}`",
+            inline=True,
+        )
         if guild.icon:
             embed.set_thumbnail(url=guild.icon.url)
-        
-        # Banner varsa banner'ı göster
         if guild.banner:
             embed.set_image(url=guild.banner.url)
-            
-        embed.set_footer(text=f"Sezar Bot v{self.version} | {ctx.author} tarafından istendi")
-        embed.timestamp = datetime.now(datetime.timezone.utc)
-        
+        embed.set_footer(text=f"Oluşturulma: {guild.created_at.strftime('%d/%m/%Y')}")
         await ctx.reply(embed=embed)
 
-async def setup(bot):
+    @commands.hybrid_command(name="duyuru", description="Belirtilen kanala şık bir duyuru embed'i gönderir.")
+    @commands.has_permissions(manage_messages=True)
+    @commands.guild_only()
+    @app_commands.describe(title="Duyuru başlığı", message="Duyuru içeriği", channel="Gönderilecek kanal (boşsa bu kanal)")
+    async def announce(
+        self,
+        ctx: commands.Context,
+        title: str,
+        message: str,
+        channel: Optional[discord.TextChannel] = None,
+    ):
+        target = channel or ctx.channel
+        embed = discord.Embed(
+            title=f"📢 {title}",
+            description=message,
+            color=discord.Color.gold(),
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.set_footer(text=f"Duyuran: {ctx.author.display_name}", icon_url=ctx.author.display_avatar.url)
+        await target.send(embed=embed)
+        if target.id != ctx.channel.id:
+            await ctx.reply(f"✅ Duyuru {target.mention} kanalına gönderildi!", ephemeral=True)
+        else:
+            await ctx.reply("✅ Duyuru yayınlandı!", ephemeral=True)
+
+
+async def setup(bot: commands.Bot):
     await bot.add_cog(Welcome(bot))
