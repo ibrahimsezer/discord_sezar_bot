@@ -7,6 +7,7 @@ import os
 import platform
 import random
 import shutil
+import sys
 import time
 from typing import Deque, Dict, List, Optional
 
@@ -65,8 +66,8 @@ def find_ffmpeg_executable() -> str:
     return "ffmpeg"
 
 
-def format_duration(seconds: Optional[int]) -> str:
-    if not seconds or seconds <= 0:
+def format_duration(seconds: Optional[int], allow_zero: bool = False) -> str:
+    if seconds is None or seconds < 0 or (seconds == 0 and not allow_zero):
         return "Canlı / Bilinmiyor"
     seconds = int(seconds)
     hours, rem = divmod(seconds, 3600)
@@ -82,7 +83,7 @@ def build_progress_bar(elapsed: float, total: int, length: int = 16) -> str:
     ratio = max(0.0, min(1.0, elapsed / total))
     pos = int(ratio * (length - 1))
     bar = "▬" * pos + "🔘" + "▬" * (length - 1 - pos)
-    return f"`{format_duration(int(elapsed))}` {bar} `{format_duration(total)}`"
+    return f"`{format_duration(int(elapsed), allow_zero=True)}` {bar} `{format_duration(total)}`"
 
 
 @dataclass
@@ -311,7 +312,10 @@ class YoutubeMusic(commands.Cog):
 
     def _base_ydl_opts(self, extract_flat: bool = False) -> dict:
         opts = {
-            "format": "bestaudio/best",
+            "format": (
+                "bestaudio[protocol^=http][protocol!=m3u8_native][protocol!=http_dash_segments]/"
+                "bestaudio[acodec!=none]/bestaudio/best"
+            ),
             "quiet": True,
             "no_warnings": True,
             "default_search": "ytsearch",
@@ -402,6 +406,10 @@ class YoutubeMusic(commands.Cog):
         track.thumbnail = info.get("thumbnail") or track.thumbnail
         track.uploader = info.get("uploader") or info.get("channel") or track.uploader
         track.http_headers = info.get("http_headers") or track.http_headers
+        logger.info(
+            f"Stream çözümlendi: {track.title} | ext={info.get('ext')} "
+            f"acodec={info.get('acodec')} abr={info.get('abr')} protocol={info.get('protocol')}"
+        )
         return info.get("url")
 
     async def _ensure_voice(self, ctx: commands.Context) -> Optional[discord.VoiceClient]:
@@ -505,7 +513,8 @@ class YoutubeMusic(commands.Cog):
                     stream_url,
                     executable=self.ffmpeg_path,
                     before_options=before_opts,
-                    options=FFMPEG_OPTIONS,
+                    options="-vn -loglevel warning",
+                    stderr=sys.stderr,
                 )
                 volume_source = discord.PCMVolumeTransformer(audio_source, volume=state.volume)
             except Exception as exc:
@@ -647,6 +656,59 @@ class YoutubeMusic(commands.Cog):
     # ------------------------------------------------------------------
     # Commands
     # ------------------------------------------------------------------
+
+    @commands.hybrid_command(name="sestest", description="YouTube olmadan 4 saniyelik test sesi çalar ve ses bağlantısını teşhis eder.")
+    async def voice_test(self, ctx: commands.Context):
+        await ctx.defer()
+        vc = await self._ensure_voice(ctx)
+        if not vc:
+            return
+
+        if vc.is_playing() or vc.is_paused():
+            vc.stop()
+
+        try:
+            import nacl  # noqa: F401
+            nacl_ok = "✅ Yüklü"
+        except ImportError:
+            nacl_ok = "❌ Eksik"
+
+        try:
+            import davey  # noqa: F401
+            dave_ok = "✅ Yüklü"
+        except ImportError:
+            dave_ok = "⚠️ Yok (DAVE E2EE)"
+
+        opus_ok = "✅ Yüklü" if discord.opus.is_loaded() else "⚠️ Otomatik yüklenecek"
+
+        try:
+            test_source = discord.FFmpegPCMAudio(
+                "sine=frequency=440:duration=4",
+                executable=self.ffmpeg_path,
+                before_options="-f lavfi",
+                options="-vn -loglevel warning",
+                stderr=sys.stderr,
+            )
+            test_source = discord.PCMVolumeTransformer(test_source, volume=0.5)
+            vc.play(test_source)
+            play_status = "✅ 4 saniyelik 440Hz bip sesi gönderiliyor!"
+        except Exception as exc:
+            logger.error(f"Ses testi FFmpeg hatası: {exc}")
+            play_status = f"❌ FFmpeg hatası: `{exc}`"
+
+        embed = discord.Embed(
+            title="🔊 Ses Bağlantısı Teşhis Paneli",
+            description=play_status,
+            color=discord.Color.teal(),
+        )
+        embed.add_field(name="🛠️ FFmpeg", value=f"`{self.ffmpeg_path}`", inline=True)
+        embed.add_field(name="🔐 PyNaCl", value=nacl_ok, inline=True)
+        embed.add_field(name="🛡️ Davey (DAVE)", value=dave_ok, inline=True)
+        embed.add_field(name="🎵 Opus", value=opus_ok, inline=True)
+        embed.add_field(name="📡 Ses Gecikmesi", value=f"`{round(vc.latency * 1000)}ms`" if vc.latency else "`-`", inline=True)
+        embed.add_field(name="🌐 Endpoint", value=f"`{vc.endpoint}`", inline=True)
+        embed.set_footer(text="Bip sesini duyuyorsan Discord ses bağlantısı sağlamdır; duymuyorsan Wispbyte UDP kısıtlaması olabilir.")
+        await ctx.reply(embed=embed)
 
     @commands.hybrid_command(name="join", aliases=["katil"], description="Botu bulunduğun ses kanalına davet eder.")
     async def join(self, ctx: commands.Context):
